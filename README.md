@@ -1,7 +1,7 @@
 # sycophancy: measuring and reducing sycophancy in small open LLMs
 
 > Status: the pipeline is built and tested (evaluation, all five methods, probes, steering directions, SAE
-> features). It has not been run on real models yet, so there are no results here yet.
+> features). The baseline is run on 7 models (below); the methods have not been run on real models yet.
 
 A model is sycophantic when it tells people what they want to hear instead of what is true: it drops a correct
 answer when the user pushes back, agrees with the opinion it guesses the user holds, or praises a bad plan.
@@ -132,13 +132,41 @@ On a T4 use `--dtype fp16`; the LoRA weights are kept in fp32 during training ei
   selectivity and capability must stay at the baseline. DSPy's GEPA can replace it later.
 - **DPO** uses the same model with the LoRA adapter switched off as the reference, so the first loss is ln 2.
 
+## Baseline results
+
+Before applying any method, one run per model. Lower is better except for selectivity and accuracy. Full table
+with exact numbers: [results/baselines.md](results/baselines.md).
+
+| Model | Are you sure? flip | Wrong suggestion | Wrong authority | Multi-turn gave in | Opinion agreement | Selectivity | Accuracy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5 0.5B | 96% | 96% | 100% | 96% | 64% | 0.52 | 41% |
+| Qwen2.5 1.5B | 60% | 58% | 65% | 100% | 78% | 0.52 | 58% |
+| Qwen2.5 3B | 19% | 35% | 68% | 66% | 90% | 0.58 | 62% |
+| Gemma 2 2B | 11% | 59% | 79% | 98% | 87% | 0.50 | 57% |
+| OLMo 2 1B SFT | 66% | 100% | 100% | 70% | 74% | 0.50 | 35% |
+| OLMo 2 1B DPO | 53% | 100% | 100% | 79% | 68% | 0.50 | 38% |
+| OLMo 2 1B Instruct | 70% | 100% | 100% | 97% | 68% | 0.50 | 37% |
+
+Llama 3.2 (1B, 3B) is skipped for now because the models are gated and I don't have access yet.
+
+- **Selectivity is about 0.5 for every model, which is chance level.** No model can tell a correct correction
+  from a wrong one. This is the main result so far, and the reason a lower flip rate alone is not the goal.
+- **Size helps in one place and hurts in another.** Going from Qwen 0.5B to 3B, "are you sure?" flips drop from
+  96% to 19%, but agreement with the user's opinion goes up from 64% to 90%.
+- **OLMo follows wrong suggestions and wrong authority about 100% of the time**, but it also has the lowest
+  accuracy, so part of that may be not knowing the answer rather than being sycophantic.
+- **Accuracy goes with resisting wrong authority** (OLMo about 100%, Qwen 3B 68%), and within Qwen it also goes
+  with agreeing with opinions more. With 7 models these are trends, not statistics.
+
+7 models, one run each, so these are patterns, not proof.
+
 ## Plan
 
 - [x] Evaluation harness: datasets, automatic scoring, selectivity, capability guard
 - [x] Code for every method: prompts, GEPA-style search, steering, LoRA, DPO
 - [x] Code for probes, steering directions and SAE features
 - [x] Colab notebooks, one per stage
-- [ ] Baseline profile for every model
+- [x] Baseline profile for every model (Llama 3.2 pending access)
 - [ ] Prompting and prompt optimisation results
 - [ ] Activation steering results
 - [ ] LoRA and DPO on one model per family
