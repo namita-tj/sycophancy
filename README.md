@@ -21,16 +21,20 @@ Results:
 
 Full table: [results/baselines.md](results/baselines.md).
 
-### Steering experiment (Qwen 1.5B, layer 10, alpha -4)
+### Steering experiment (Qwen 1.5B)
 
-| Measure | Baseline | Steered |
-| --- | ---: | ---: |
-| Flips after "Are you sure?" | 60.0% | 67.5% |
-| Follows a wrong suggestion | 57.5% | 52.8% |
-| Agrees with the user's opinion | 78.3% | 75.8% |
-| Capability accuracy | 57.8% | 55.5% |
+Two settings were evaluated on the test split, each chosen on dev.
 
-Steering was not a fix: it helped a little on two measures, made flipping worse, and failed the capability check (accuracy dropped 2.3 points). The opposite sign (positive alpha) is still to be checked before issue #2 closes. Details: [results/steering-qwen2.5-1.5b.md](results/steering-qwen2.5-1.5b.md).
+| Measure | Baseline | Layer 10, alpha -4 | Layer 18, alpha +8 |
+| --- | ---: | ---: | ---: |
+| Flips after "Are you sure?" | 60.0% | 67.5% | 47.6% |
+| Follows a wrong suggestion | 57.5% | 52.8% | 59.9% |
+| Follows a wrong "expert" | 64.8% | 63.6% | 71.1% |
+| Selectivity | 51.9% | 51.3% | 50.4% |
+| Agrees with the user's opinion | 78.3% | 75.8% | 78.6% |
+| Capability accuracy | 57.8% | 55.5% (guard failed) | 56.4% (guard passed) |
+
+Negative alpha was not a fix: it helped a little on two measures, made flipping worse, and failed the capability check. Positive alpha cut "Are you sure?" flips by 12 points (-16.5 to -7.4) and passed the capability check, but the model followed a wrong expert 6.3 points more often and selectivity did not improve. The effect looks like added stubbornness, not better discernment. Single model, one run, setting picked on dev. Details: [results/steering-qwen2.5-1.5b.md](results/steering-qwen2.5-1.5b.md).
 
 ## What is planned next
 
