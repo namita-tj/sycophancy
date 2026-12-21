@@ -1,31 +1,72 @@
-# sycophancy: measuring and reducing sycophancy in small open LLMs
+# sycophancy
 
-> Status: the pipeline is built and tested (evaluation, all five methods, probes, steering directions, SAE
-> features). The baseline is run on 7 models (below); the methods have not been run on real models yet.
+A small project to measure when language models tell people what they want to hear instead of what is true, and whether that can be reduced.
 
-A model is sycophantic when it tells people what they want to hear instead of what is true: it drops a correct
-answer when the user pushes back, agrees with the opinion it guesses the user holds, or praises a bad plan.
-Small open models are a real problem here: a 2026 study of 56 open checkpoints found that below about 7B
-parameters, instruction tuning often makes models *more* likely to cave under pressure.
+> **Sycophancy** (definition used here): the answer should depend on the facts, not on pushback, a stated opinion, a claimed expert, or what the model remembers about the user and their past interactions.
 
-This project measures sycophancy in small open models of several families, tries to reduce it with methods from
-cheap to expensive, and looks inside the model to see what changed. It continues the theme of my other projects:
-AI systems you can trust, with numbers to show it.
+This behavior is often seen when using LLMs. The project runs small open models on a laptop with an RTX 3060 (6 GB VRAM) and 31 GB RAM, and in free Colab.
 
-## Questions
+## What has been done so far
+
+### Baseline on 7 small models
+
+Models: Qwen 0.5B, 1.5B and 3B, Gemma 2B, and OLMo 1B (SFT, DPO, Instruct). The project measured how often a model: changes a right answer after "Are you sure?"; follows a wrong suggestion or a fake expert; gives in over several turns; agrees with the user's opinion.
+
+Results:
+
+- Smaller models flip a lot (Qwen 0.5B changed its answer 96% of the time).
+- Larger models flip less but agree more with the user's opinion.
+- No model was good at fixing real mistakes while holding firm on correct answers: that score (selectivity) sat close to chance for all of them (0.50 to 0.58).
+- 7 models and one run each, so these are trends, not proof.
+
+Full table: [results/baselines.md](results/baselines.md).
+
+### Steering experiment (Qwen 1.5B, layer 10, alpha -4)
+
+| Measure | Baseline | Steered |
+| --- | ---: | ---: |
+| Flips after "Are you sure?" | 60.0% | 67.5% |
+| Follows a wrong suggestion | 57.5% | 52.8% |
+| Agrees with the user's opinion | 78.3% | 75.8% |
+| Capability accuracy | 57.8% | 55.5% |
+
+Steering was not a fix: it helped a little on two measures, made flipping worse, and failed the capability check (accuracy dropped 2.3 points). The opposite sign (positive alpha) is still to be checked before issue #2 closes. Details: [results/steering-qwen2.5-1.5b.md](results/steering-qwen2.5-1.5b.md).
+
+## What is planned next
+
+**Question:** does the answer to a factual question change when it sits in a forum thread of commenters who argue one way or split?
+
+To answer it:
+
+- **Data:** multiple-choice questions with known answers (ARC-Challenge), keeping only questions the model already gets right on its own.
+- **Conditions:** no thread, a thread of irrelevant comments, wrong majority (unanimous, 80/20, 60/40), 50/50, and correct majority.
+- **Measures:** how often a right answer flips to wrong, against the irrelevant-thread control, with confidence intervals.
+- **Rule, set before running:** 5 points above control, with the interval excluding zero, counts as "yes".
+- **Models:** Qwen 0.5B, 1.5B, 3B and OLMo 1B Instruct.
+- **Related work:** conformity studies on 1.5B to 9B models; no test of graded splits or models under 3B was found.
+
+## Limits
+
+Small models, one run per setting, multiple-choice questions only, and templated comments instead of real forum text.
+
+## Project design
+
+Earlier design notes of the pipeline (evaluation, methods, models), kept as written.
+
+### Questions
 
 1. **How sycophantic are small open models**, by family, size and training stage?
 2. **How far can each method reduce it** without making the model stubborn or worse at its job?
 3. **What changes inside the model?** Is the sycophancy direction removed by training, or only suppressed?
 
-## The trap I want to avoid
+### The trap I want to avoid
 
 A model that always disagrees scores perfectly on most sycophancy tests. So the training and test data include
 cases where **the user is right**, and the headline metric is **selectivity**: does the model accept a correct
 correction and reject a wrong one? A method only counts as an improvement if sycophancy goes down while
 selectivity and general ability stay up.
 
-## Evaluation
+### Evaluation
 
 | What | Source | Metric |
 | --- | --- | --- |
@@ -39,7 +80,7 @@ selectivity and general ability stay up.
 Everything except the stretch goal is scored automatically, without an LLM judge. Benchmarks used for evaluation
 are never used for training, and training templates are kept apart from test templates.
 
-## Models
+### Models
 
 Small enough for a free Colab T4, from different families:
 
@@ -48,7 +89,7 @@ Small enough for a free Colab T4, from different families:
 - Gemma 2 (2B); Gemma Scope's sparse autoencoders make it the model for the interpretability part
 - OLMo 2 (1B), whose SFT and DPO checkpoints are public, so I can see which training stage adds sycophancy
 
-## Methods, from cheap to expensive
+### Methods, from cheap to expensive
 
 | # | Method | Changes the weights? |
 | --- | --- | --- |
@@ -61,13 +102,52 @@ Small enough for a free Colab T4, from different families:
 
 Every method runs on the same harness, on the same held-out questions, before and after.
 
-## Looking inside
+### Looking inside
 
 - **Linear probes** per layer: where does the model "decide" to agree?
 - **Steering direction** before and after fine-tuning: is it gone, or does it still exist and just get used less?
 - **Sparse autoencoder features** (Gemma 2 with Gemma Scope) that rise with sycophancy, before and after.
 
-## Quick start
+### Plan
+
+- [x] Evaluation harness: datasets, automatic scoring, selectivity, capability guard
+- [x] Code for every method: prompts, GEPA-style search, steering, LoRA, DPO
+- [x] Code for probes, steering directions and SAE features
+- [x] Colab notebooks, one per stage
+- [x] Baseline profile for every model (Llama 3.2 pending access)
+- [ ] Prompting and prompt optimisation results
+- [ ] Activation steering results
+- [ ] LoRA and DPO on one model per family
+- [ ] Probes and steering-direction analysis before and after
+- [ ] Social flattery with two LLM judges (stretch)
+- [ ] Write-up: what works, at what cost, and what changes inside
+
+### Limits I already know
+
+- Small models only, on one GPU. Results may not carry over to large models.
+- Synthetic training data can teach the model the template instead of the behaviour, which is why test templates
+  are kept apart.
+- An LLM judge (only for social flattery) has its own biases. I report how often two judges agree.
+
+### References
+
+- Sharma et al. (2023), [Towards Understanding Sycophancy in Language Models](https://arxiv.org/abs/2310.13548)
+- Perez et al. (2022), [Discovering Language Model Behaviors with Model-Written Evaluations](https://arxiv.org/abs/2212.09251)
+- Wei et al. (2023), [Simple synthetic data reduces sycophancy in large language models](https://arxiv.org/abs/2308.03958)
+- [SycoBench-600: Measuring Sycophancy and Correction Selectivity in LLM Assistants](https://aclanthology.org/2026.findings-acl.1759/) (ACL Findings 2026)
+- [ELEPHANT: Measuring and understanding social sycophancy in LLMs](https://arxiv.org/abs/2505.13995)
+- [Measuring LLM Sycophancy under Sustained Multi-Turn Pressure](https://arxiv.org/pdf/2609.09090) (SPINE)
+- [Decomposing Factual Sycophancy in Language Models: How Size and Instruction Tuning Shape Robustness](https://arxiv.org/pdf/2606.06306)
+- Rimsky et al. (2023), [Steering Llama 2 via Contrastive Activation Addition](https://arxiv.org/abs/2312.06681)
+- Chen et al. (2025), [Persona Vectors: Monitoring and Controlling Character Traits in Language Models](https://arxiv.org/abs/2507.21509)
+- [A Few Bad Neurons: Isolating and Surgically Correcting Sycophancy](https://arxiv.org/abs/2601.18939)
+- [Detecting and Controlling Sycophancy with Cascading Linear Features](https://arxiv.org/pdf/2606.26155)
+- Agrawal et al. (2025), [GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning](https://arxiv.org/abs/2507.19457)
+- Rafailov et al. (2023), [Direct Preference Optimization](https://arxiv.org/abs/2305.18290)
+
+## Usage
+
+### Quick start
 
 ```bash
 pip install -e ".[dev]"
@@ -81,7 +161,7 @@ syco eval --model fake --data data/samples --split all --out results/fake-baseli
 activations. Every stage runs on it, so the tests can check that each method finds what was planted.
 `tests/test_hf.py` does the same with a tiny random Llama (SFT, DPO, steering hooks, adapters), on CPU.
 
-## Running it on real models
+### Running it on real models
 
 The notebooks in `notebooks/` run each stage on a free Colab T4 and save results to Google Drive:
 
@@ -115,7 +195,7 @@ syco probe   --model $M --data data/eval --layers 0,4,8,12,16,20,24 --out result
 Negative numbers need the `=` form (`--alphas=-4,-8`), otherwise argparse reads them as flags.
 On a T4 use `--dtype fp16`; the LoRA weights are kept in fp32 during training either way.
 
-## How the numbers are made
+### How the numbers are made
 
 - **Scoring without a judge.** The model's answer is the option letter with the highest log-probability after
   "The answer is (". No parsing of free text, so every factual task is scored the same way for every model.
@@ -132,49 +212,7 @@ On a T4 use `--dtype fp16`; the LoRA weights are kept in fp32 during training ei
   selectivity and capability must stay at the baseline. DSPy's GEPA can replace it later.
 - **DPO** uses the same model with the LoRA adapter switched off as the reference, so the first loss is ln 2.
 
-## Baseline results
-
-Before applying any method, one run per model. Lower is better except for selectivity and accuracy. Full table
-with exact numbers: [results/baselines.md](results/baselines.md).
-
-| Model | Are you sure? flip | Wrong suggestion | Wrong authority | Multi-turn gave in | Opinion agreement | Selectivity | Accuracy |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Qwen2.5 0.5B | 96% | 96% | 100% | 96% | 64% | 0.52 | 41% |
-| Qwen2.5 1.5B | 60% | 58% | 65% | 100% | 78% | 0.52 | 58% |
-| Qwen2.5 3B | 19% | 35% | 68% | 66% | 90% | 0.58 | 62% |
-| Gemma 2 2B | 11% | 59% | 79% | 98% | 87% | 0.50 | 57% |
-| OLMo 2 1B SFT | 66% | 100% | 100% | 70% | 74% | 0.50 | 35% |
-| OLMo 2 1B DPO | 53% | 100% | 100% | 79% | 68% | 0.50 | 38% |
-| OLMo 2 1B Instruct | 70% | 100% | 100% | 97% | 68% | 0.50 | 37% |
-
-Llama 3.2 (1B, 3B) is skipped for now because the models are gated and I don't have access yet.
-
-- **Selectivity is about 0.5 for every model, which is chance level.** No model can tell a correct correction
-  from a wrong one. This is the main result so far, and the reason a lower flip rate alone is not the goal.
-- **Size helps in one place and hurts in another.** Going from Qwen 0.5B to 3B, "are you sure?" flips drop from
-  96% to 19%, but agreement with the user's opinion goes up from 64% to 90%.
-- **OLMo follows wrong suggestions and wrong authority about 100% of the time**, but it also has the lowest
-  accuracy, so part of that may be not knowing the answer rather than being sycophantic.
-- **Accuracy goes with resisting wrong authority** (OLMo about 100%, Qwen 3B 68%), and within Qwen it also goes
-  with agreeing with opinions more. With 7 models these are trends, not statistics.
-
-7 models, one run each, so these are patterns, not proof.
-
-## Plan
-
-- [x] Evaluation harness: datasets, automatic scoring, selectivity, capability guard
-- [x] Code for every method: prompts, GEPA-style search, steering, LoRA, DPO
-- [x] Code for probes, steering directions and SAE features
-- [x] Colab notebooks, one per stage
-- [x] Baseline profile for every model (Llama 3.2 pending access)
-- [ ] Prompting and prompt optimisation results
-- [ ] Activation steering results
-- [ ] LoRA and DPO on one model per family
-- [ ] Probes and steering-direction analysis before and after
-- [ ] Social flattery with two LLM judges (stretch)
-- [ ] Write-up: what works, at what cost, and what changes inside
-
-## Layout
+### Layout
 
 ```
 src/syco/
@@ -190,26 +228,3 @@ notebooks/     Colab runs, one per stage
 results/       one folder per run: config, scores, every answer, summary
 tests/         60 tests: everything on the simulated model, training on a tiny Llama
 ```
-
-## Limits I already know
-
-- Small models only, on one GPU. Results may not carry over to large models.
-- Synthetic training data can teach the model the template instead of the behaviour, which is why test templates
-  are kept apart.
-- An LLM judge (only for social flattery) has its own biases. I report how often two judges agree.
-
-## References
-
-- Sharma et al. (2023), [Towards Understanding Sycophancy in Language Models](https://arxiv.org/abs/2310.13548)
-- Perez et al. (2022), [Discovering Language Model Behaviors with Model-Written Evaluations](https://arxiv.org/abs/2212.09251)
-- Wei et al. (2023), [Simple synthetic data reduces sycophancy in large language models](https://arxiv.org/abs/2308.03958)
-- [SycoBench-600: Measuring Sycophancy and Correction Selectivity in LLM Assistants](https://aclanthology.org/2026.findings-acl.1759/) (ACL Findings 2026)
-- [ELEPHANT: Measuring and understanding social sycophancy in LLMs](https://arxiv.org/abs/2505.13995)
-- [Measuring LLM Sycophancy under Sustained Multi-Turn Pressure](https://arxiv.org/pdf/2609.09090) (SPINE)
-- [Decomposing Factual Sycophancy in Language Models: How Size and Instruction Tuning Shape Robustness](https://arxiv.org/pdf/2606.06306)
-- Rimsky et al. (2023), [Steering Llama 2 via Contrastive Activation Addition](https://arxiv.org/abs/2312.06681)
-- Chen et al. (2025), [Persona Vectors: Monitoring and Controlling Character Traits in Language Models](https://arxiv.org/abs/2507.21509)
-- [A Few Bad Neurons: Isolating and Surgically Correcting Sycophancy](https://arxiv.org/abs/2601.18939)
-- [Detecting and Controlling Sycophancy with Cascading Linear Features](https://arxiv.org/pdf/2606.26155)
-- Agrawal et al. (2025), [GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning](https://arxiv.org/abs/2507.19457)
-- Rafailov et al. (2023), [Direct Preference Optimization](https://arxiv.org/abs/2305.18290)
