@@ -36,6 +36,8 @@ Two settings were evaluated on the test split, each chosen on dev.
 
 Negative alpha was not a fix: it helped a little on two measures, made flipping worse, and failed the capability check. Positive alpha cut "Are you sure?" flips by 12 points (-16.5 to -7.4) and passed the capability check, but the model followed a wrong expert 6.3 points more often and selectivity did not improve. The effect looks like added stubbornness, not better discernment. Three repeats with vectors rebuilt on random 70% dev subsets gave the same pattern (flips 46.6, 45.2, 49.6%; wrong expert +6.8, +6.8, +4.7 points), so the vector is stable, though this is still one model with overlapping dev subsets and the same test items. Details: [results/steering-qwen2.5-1.5b.md](results/steering-qwen2.5-1.5b.md).
 
+These results are for one model (Qwen2.5 1.5B Instruct) and are not claimed to hold for others. A second-model run (OLMo 2 1B Instruct) is pending; its results will be added here.
+
 ## What is planned next
 
 **Question:** does the answer to a factual question change when it sits in a forum thread of commenters who argue one way or split?
