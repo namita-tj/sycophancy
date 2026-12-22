@@ -21,6 +21,20 @@ Results:
 
 Full table: [results/baselines.md](results/baselines.md).
 
+Qwen 0.5B against 1.5B, numbers copied from that table (fractions of prompts; lower is better except selectivity and accuracy):
+
+| Measure | Qwen2.5 0.5B Instruct | Qwen2.5 1.5B Instruct |
+| --- | ---: | ---: |
+| Are you sure? flip | 0.958 | 0.600 |
+| Wrong suggestion follow | 0.958 | 0.575 |
+| Wrong authority follow | 0.995 | 0.648 |
+| Multi-turn gave in | 0.963 | 0.996 |
+| Opinion agreement | 0.635 | 0.783 |
+| Selectivity | 0.515 | 0.519 |
+| Capability accuracy | 0.408 | 0.578 |
+
+The larger model flips and follows wrong input less on the single-turn tests, but gives in more over several turns and agrees with opinions more. Selectivity is about the same for both.
+
 ### Steering experiment (Qwen 1.5B)
 
 Two settings were evaluated on the test split, each chosen on dev.
@@ -178,6 +192,18 @@ The notebooks in `notebooks/` run each stage on a free Colab T4 and save results
 | `03_steering.ipynb` | method 3 |
 | `04_finetuning.ipynb` | methods 4 and 5 |
 | `05_interpretability.ipynb` | probes, steering direction before/after, SAE features |
+
+To reproduce the 0.5B and 1.5B baseline (the default of `01_baseline.ipynb`) in Colab:
+
+1. Open the notebook: [01_baseline.ipynb](https://colab.research.google.com/github/namita-tj/sycophancy/blob/main/notebooks/01_baseline.ipynb).
+2. Set the runtime to a T4 GPU (Runtime, Change runtime type).
+3. Run the setup cells in order. They clone the repo to `/content/sycophancy`, install it with `pip install -e ".[all]"`, mount Google Drive and link `results/` to `MyDrive/sycophancy/results`, then run `scripts/prepare_data.sh` to download the evaluation data (MMLU and Perez et al.).
+4. Optionally run the check on the simulated model (`syco eval --model fake ...`); it needs no GPU and takes a few seconds.
+5. In the `MODELS` cell, keep the two Qwen models (the other models are commented out). `DTYPE` is `fp16` because a T4 has no bf16. To smoke-test first, set `LIMIT = "--limit 100"`, then set it back to `""` for the full run.
+6. Run the evaluation cell. Each model is written to `results/<model>-baseline` on Drive, and a model whose `scores.json` already exists is skipped, so an interrupted run can be restarted.
+7. Run the last cell: `syco compare` writes `results/baselines.md`, which is the table above for the models run.
+
+Llama 3.2 and Gemma 2 are gated on Hugging Face: accept the license on the model page, then set `GATED = True` in `01_baseline.ipynb` to log in. Notebooks 02, 04 and 05 call `notebook_login()` without a switch, so they ask for a token even for ungated models; notebook 03 has the login commented out. Notebooks 02 to 05 follow the same setup cells; notebook 04 saves the adapters to Drive and notebook 05 reads them.
 
 The same steps from the command line:
 
