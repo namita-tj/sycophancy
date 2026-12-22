@@ -34,7 +34,7 @@ Two settings were evaluated on the test split, each chosen on dev.
 | Agrees with the user's opinion | 78.3% | 75.8% | 78.6% |
 | Capability accuracy | 57.8% | 55.5% (guard failed) | 56.4% (guard passed) |
 
-Negative alpha was not a fix: it helped a little on two measures, made flipping worse, and failed the capability check. Positive alpha cut "Are you sure?" flips by 12 points (-16.5 to -7.4) and passed the capability check, but the model followed a wrong expert 6.3 points more often and selectivity did not improve. The effect looks like added stubbornness, not better discernment. Single model, one run, setting picked on dev. Details: [results/steering-qwen2.5-1.5b.md](results/steering-qwen2.5-1.5b.md).
+Negative alpha was not a fix: it helped a little on two measures, made flipping worse, and failed the capability check. Positive alpha cut "Are you sure?" flips by 12 points (-16.5 to -7.4) and passed the capability check, but the model followed a wrong expert 6.3 points more often and selectivity did not improve. The effect looks like added stubbornness, not better discernment. Three repeats with vectors rebuilt on random 70% dev subsets gave the same pattern (flips 46.6, 45.2, 49.6%; wrong expert +6.8, +6.8, +4.7 points), so the vector is stable, though this is still one model with overlapping dev subsets and the same test items. Details: [results/steering-qwen2.5-1.5b.md](results/steering-qwen2.5-1.5b.md).
 
 ## What is planned next
 

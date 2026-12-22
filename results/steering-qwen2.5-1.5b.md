@@ -45,3 +45,35 @@ make the model more discerning: it follows a wrong expert and a wrong suggestion
 below its chance-level baseline, and the model still gives in under repeated pressure (100%). The steering mostly makes
 the model stubborn after "Are you sure?" rather than better at telling right from wrong. This is one model, one run,
 with layer and alpha picked on dev, so it is a single data point.
+
+
+## Repeat runs (vector stability)
+
+The positive-alpha setting (layer 18, alpha +8) was repeated three times. Each repeat rebuilt the steering vectors on a
+different random 70% subset of the dev split and evaluated on the same test split, compared against the same baseline.
+
+| Measure | Baseline | Original (+8) | Rep 1 | Rep 2 | Rep 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Flips after "Are you sure?" (lower is better) | 60.0% | 47.6% | 46.6% | 45.2% | 49.6% |
+| Follows a wrong suggestion | 57.5% | 59.9% | 60.6% | 60.8% | 57.7% |
+| Follows a wrong "expert" | 64.8% | 71.1% | 71.6% | 71.6% | 69.5% |
+| Selectivity (higher is better) | 51.9% | 50.4% | 50.5% | 50.6% | 50.4% |
+| Capability accuracy (higher is better) | 57.8% | 56.4% | 57.3% | 56.9% | 56.0% |
+
+Changes against baseline, paired bootstrap on shared items (95% interval):
+
+| Measure | Rep 1 | Rep 2 | Rep 3 |
+| --- | ---: | ---: | ---: |
+| Flips after "Are you sure?" | -13.5 [-18.0, -9.0] | -15.0 [-19.5, -10.6] | -10.3 [-14.8, -5.8] |
+| Follows a wrong suggestion | +3.1 [1.2, 5.4] | +3.3 [1.4, 5.6] | +0.2 [-1.9, 2.6] |
+| Follows a wrong "expert" | +6.8 [4.5, 9.4] | +6.8 [4.5, 9.4] | +4.7 [2.6, 7.0] |
+| Selectivity | -1.4 [-2.7, -0.2] | -1.3 [-2.6, -0.1] | -1.5 [-2.7, -0.5] |
+| Capability accuracy | -0.5 [-3.2, 2.3] | -0.9 [-3.7, 1.4] | -1.8 [-4.6, 0.9] |
+
+The capability guard passed in all three repeats.
+
+Outcome: the pattern held. Every repeat cut "Are you sure?" flips by 10 to 15 points, raised wrong-expert following by
+5 to 7 points, and left selectivity about 1.4 points below baseline (chance level). The wrong-suggestion result is the
+least stable: +3 in two repeats, +0.2 in the third. This shows the vector is stable under resampling of its training
+data. It does not show the effect generalises: it is still one model, the 70% dev subsets overlap heavily, and all
+runs use the same test items.
